@@ -1,0 +1,43 @@
+{
+  "name": "gemini-design-mcp",
+  "version": "1.0.0",
+  "description": "AI-powered frontend design via MCP — generate premium UI components, pages, and design systems using Gemini",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "gemini-design-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && chmod 755 dist/index.js",
+    "start": "node dist/index.js",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "mcp",
+    "gemini",
+    "frontend",
+    "design",
+    "ui",
+    "ai",
+    "react",
+    "tailwind",
+    "model-context-protocol"
+  ],
+  "author": "DjioniDev <djioni@djionidev.com>",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
