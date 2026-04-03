@@ -29,13 +29,7 @@ This MCP server turns natural language into production-grade frontend code. It u
 ## Installation
 
 ```bash
-npm install -g gemini-design-mcp
-```
-
-Or run directly:
-
-```bash
-npx gemini-design-mcp
+npx github:Djioni/gemini-design-mcp
 ```
 
 ## Configuration
@@ -43,7 +37,7 @@ npx gemini-design-mcp
 ### Claude Code
 
 ```bash
-claude mcp add gemini-design --env DJIONI_API_KEY=your-key -- npx gemini-design-mcp
+claude mcp add gemini-design --env DJIONI_API_KEY=your-key -- npx github:Djioni/gemini-design-mcp
 ```
 
 ### Claude Desktop / Cursor / Windsurf
@@ -53,7 +47,7 @@ claude mcp add gemini-design --env DJIONI_API_KEY=your-key -- npx gemini-design-
   "mcpServers": {
     "gemini-design": {
       "command": "npx",
-      "args": ["gemini-design-mcp"],
+      "args": ["github:Djioni/gemini-design-mcp"],
       "env": {
         "DJIONI_API_KEY": "djg_live_your-key-here"
       }
