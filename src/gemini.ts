@@ -3,7 +3,7 @@
 
 const LICENSE_API_URL =
   process.env.DJIONI_LICENSE_API_URL ||
-  "https://djioni-license-api-520910306453.europe-west1.run.app/v1";
+  "https://djioni-license-api-zqk64nt7ga-ew.a.run.app/v1";
 
 const DEFAULT_MODEL = "gemini-2.5-flash";
 
