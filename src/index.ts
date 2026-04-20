@@ -7,12 +7,9 @@ import { scaleSchema, scaleDescriptions, getScaleInstructions, Scale } from "./s
 import {
   loadDesignSystemIfExists,
   stripCodeFences,
-  parseGeminiResponseWithDesignSystem,
-  resolveProjectRoot,
-  resolveInRoot,
-  writeFileWithDirs,
+  parseCodeAndDesignSystem,
 } from "./filesystem.js";
-import { generateWithGemini, getModel } from "./gemini.js";
+import { generateWithLLM, getModel, GenerateResult } from "./llm.js";
 import {
   CREATE_FRONTEND_PROMPT,
   MODIFY_FRONTEND_PROMPT,
@@ -22,19 +19,25 @@ import {
   DESIGN_SYSTEM_USAGE_INSTRUCTIONS,
 } from "./prompts.js";
 
-const log = (...args: unknown[]) => console.error("[mcp-gemini-design]", ...args);
+const log = (...args: unknown[]) => console.error("[ui-design-mcp]", ...args);
 
 const server = new McpServer({
-  name: "mcp-gemini-design",
-  version: "0.1.0",
+  name: "ui-design-mcp",
+  version: "1.1.0",
 });
+
+function appendCreditsFooter(text: string, result: GenerateResult): string {
+  if (result.creditsRemaining === null) return text;
+  const sourceLabel = result.billingSource ? ` (${result.billingSource})` : "";
+  return `${text}\n\n---\nCredits remaining${sourceLabel}: ${result.creditsRemaining}`;
+}
 
 // =============================================================================
 // TOOL 1: generate_vibes
 // =============================================================================
 server.tool(
   "generate_vibes",
-  `Generate 5 unique design vibes for a new project using Gemini AI.
+  `Generate 5 unique design vibes for a new project.
 
 Use this tool BEFORE calling create_frontend on a NEW project that has no existing design.
 The user then selects one, and you pass it to create_frontend via designSystem.vibe.`,
@@ -49,16 +52,15 @@ The user then selects one, and you pass it to create_frontend via designSystem.v
     if (targetAudience) contextParts.push(`Target Audience: ${targetAudience}`);
 
     const userPrompt = contextParts.join("\n");
-    const result = await generateWithGemini(GENERATE_VIBES_PROMPT, userPrompt, getModel());
+    const result = await generateWithLLM(
+      GENERATE_VIBES_PROMPT,
+      userPrompt,
+      getModel(),
+      "json_object",
+    );
 
     try {
-      let cleanedResult = result.trim();
-      if (cleanedResult.startsWith("```json")) cleanedResult = cleanedResult.slice(7);
-      if (cleanedResult.startsWith("```")) cleanedResult = cleanedResult.slice(3);
-      if (cleanedResult.endsWith("```")) cleanedResult = cleanedResult.slice(0, -3);
-      cleanedResult = cleanedResult.trim();
-
-      const vibes = JSON.parse(cleanedResult) as Array<{
+      const vibes = JSON.parse(result.text) as Array<{
         emoji: string;
         name: string;
         description: string;
@@ -81,11 +83,13 @@ The user then selects one, and you pass it to create_frontend via designSystem.v
         })
         .join("\n\n");
 
+      const text = `Here are 5 design vibes for your project:\n\n${formattedVibes}\n\n---\n\nAsk the user to select one vibe. Pass the selection to create_frontend via designSystem.vibe with: name, description, scale, keywords.`;
+
       return {
         content: [
           {
             type: "text" as const,
-            text: `Here are 5 design vibes for your project:\n\n${formattedVibes}\n\n---\n\nAsk the user to select one vibe. Pass the selection to create_frontend via designSystem.vibe with: name, description, scale, keywords.`,
+            text: appendCreditsFooter(text, result),
           },
         ],
       };
@@ -94,12 +98,15 @@ The user then selects one, and you pass it to create_frontend via designSystem.v
         content: [
           {
             type: "text" as const,
-            text: `Generated vibes:\n\n${result}\n\n---\n\nNote: Could not parse as JSON. Please extract the vibes manually.`,
+            text: appendCreditsFooter(
+              `Generated vibes:\n\n${result.text}\n\n---\n\nNote: Could not parse as JSON. Please extract the vibes manually.`,
+              result,
+            ),
           },
         ],
       };
     }
-  }
+  },
 );
 
 // =============================================================================
@@ -143,7 +150,7 @@ OUTPUT: Returns the complete code. YOU are responsible for writing it to disk.`,
     generateDesignSystem: z
       .boolean()
       .optional()
-      .describe("If true, Gemini also generates a complete design system. Enable ONLY for the FIRST page of a project."),
+      .describe("If true, the AI also generates a complete design system. Enable ONLY for the FIRST page of a project."),
   },
   async ({ request, filePath, techStack, context, designSystem, generateDesignSystem }) => {
     let designSystemInstructions = "";
@@ -194,10 +201,10 @@ FILE PATH: ${filePath}
 
 Remember: Return a COMPLETE file ready to save at ${filePath}${generateDesignSystem ? ". IMPORTANT: Follow the exact output format with <!-- CODE_START/END --> and <!-- DESIGN_SYSTEM_START/END --> markers." : ""}`.trim();
 
-    const rawResult = await generateWithGemini(systemPrompt, request, getModel());
+    const result = await generateWithLLM(systemPrompt, request, getModel());
 
     if (generateDesignSystem) {
-      const parsed = parseGeminiResponseWithDesignSystem(rawResult);
+      const parsed = parseCodeAndDesignSystem(result.text);
       const code = stripCodeFences(parsed.code);
 
       let text = code;
@@ -206,15 +213,15 @@ Remember: Return a COMPLETE file ready to save at ${filePath}${generateDesignSys
       }
 
       return {
-        content: [{ type: "text" as const, text }],
+        content: [{ type: "text" as const, text: appendCreditsFooter(text, result) }],
       };
     }
 
-    const result = stripCodeFences(rawResult);
+    const code = stripCodeFences(result.text);
     return {
-      content: [{ type: "text" as const, text: result }],
+      content: [{ type: "text" as const, text: appendCreditsFooter(code, result) }],
     };
-  }
+  },
 );
 
 // =============================================================================
@@ -237,7 +244,7 @@ DO NOT USE FOR:
 - "Change background to blue" -> Just change the class yourself
 - "Add onClick handler" -> Just code, do it yourself
 
-CRITICAL: Pass your styling files in the 'context' parameter so Gemini matches your design system.
+CRITICAL: Pass your styling files in the 'context' parameter so the design matches your system.
 
 OUTPUT: Returns a find/replace block. YOU are responsible for applying it to the file.`,
   {
@@ -287,12 +294,12 @@ MODIFICATION REQUESTED: ${modification}
 
 Remember: Return ONLY the find/replace block. ONE modification, surgical precision.`.trim();
 
-    const result = await generateWithGemini(systemPrompt, modification, getModel());
+    const result = await generateWithLLM(systemPrompt, modification, getModel());
 
     return {
-      content: [{ type: "text" as const, text: result }],
+      content: [{ type: "text" as const, text: appendCreditsFooter(result.text, result) }],
     };
-  }
+  },
 );
 
 // =============================================================================
@@ -304,12 +311,12 @@ server.tool(
 
 SEPARATION OF CONCERNS:
 - YOU (Claude) handle the LOGIC: useState, handlers, data, conditions
-- GEMINI handles the JSX/HTML: the actual UI component with premium design
+- This tool handles the JSX/HTML: the actual UI component with premium design
 
 WHEN TO USE THIS TOOL:
-- "Add a sidebar" -> You add state, Gemini designs the sidebar JSX
-- "Add a search dropdown" -> You add useState/filtering, Gemini designs the dropdown JSX
-- "Add a modal" -> You add open/close state, Gemini designs the modal JSX
+- "Add a sidebar" -> You add state, this tool designs the sidebar JSX
+- "Add a search dropdown" -> You add useState/filtering, this tool designs the dropdown JSX
+- "Add a modal" -> You add open/close state, this tool designs the modal JSX
 
 DO NOT USE FOR (too simple):
 - "Add a single button" -> Just write <button>
@@ -366,12 +373,12 @@ ${insertionContext}
 
 Generate a snippet that will integrate smoothly at this location.`.trim();
 
-    const result = await generateWithGemini(systemPrompt, request, getModel());
+    const result = await generateWithLLM(systemPrompt, request, getModel());
 
     return {
-      content: [{ type: "text" as const, text: result }],
+      content: [{ type: "text" as const, text: appendCreditsFooter(result.text, result) }],
     };
-  }
+  },
 );
 
 // =============================================================================

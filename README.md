@@ -1,10 +1,10 @@
-# Gemini Design MCP
+# UI Design MCP
 
-AI-powered frontend design via MCP — generate premium UI components, pages, and design systems using Gemini.
+AI-powered frontend design via MCP — generate premium UI components, pages, and design systems from natural language.
 
 ## What it does
 
-This MCP server turns natural language into production-grade frontend code. It uses Gemini AI to generate:
+This MCP server turns natural language into production-grade frontend code:
 
 - Complete pages (dashboards, landing pages, settings, etc.)
 - UI components with premium design quality
@@ -24,12 +24,12 @@ This MCP server turns natural language into production-grade frontend code. It u
 ## Prerequisites
 
 1. **Node.js** >= 18
-2. **DjioniDev API key** — get yours at [djioni.dev](https://djioni.dev/products/gemini-design-mcp)
+2. **DjioniDev API key** — get yours at [djioni.dev/products/ui-design-mcp](https://djioni.dev/products/ui-design-mcp)
 
 ## Installation
 
 ```bash
-npx github:Djioni/gemini-design-mcp
+npm install -g @djionidev/ui-design-mcp
 ```
 
 ## Configuration
@@ -37,7 +37,7 @@ npx github:Djioni/gemini-design-mcp
 ### Claude Code
 
 ```bash
-claude mcp add gemini-design --env DJIONI_API_KEY=your-key -- npx github:Djioni/gemini-design-mcp
+claude mcp add ui-design --env DJIONI_API_KEY=djd_live_your-key -- npx -y @djionidev/ui-design-mcp
 ```
 
 ### Claude Desktop / Cursor / Windsurf
@@ -45,11 +45,11 @@ claude mcp add gemini-design --env DJIONI_API_KEY=your-key -- npx github:Djioni/
 ```json
 {
   "mcpServers": {
-    "gemini-design": {
+    "ui-design": {
       "command": "npx",
-      "args": ["github:Djioni/gemini-design-mcp"],
+      "args": ["-y", "@djionidev/ui-design-mcp"],
       "env": {
-        "DJIONI_API_KEY": "djg_live_your-key-here"
+        "DJIONI_API_KEY": "djd_live_your-key-here"
       }
     }
   }
@@ -63,24 +63,31 @@ claude mcp add gemini-design --env DJIONI_API_KEY=your-key -- npx github:Djioni/
 1. Ask: "Generate design vibes for my SaaS dashboard"
 2. Pick your favorite vibe
 3. Ask: "Create a pricing page with the selected vibe"
-4. Gemini returns complete, styled code
+4. Receive complete, styled code
 
 ### Existing project
 
-Pass your CSS/theme files as context so Gemini matches your design system:
+Pass your CSS/theme files as context so generated code matches your design system:
 
 > "Create a settings page matching my existing design"
 
 ### Design system
 
-On the first page, set `generateDesignSystem: true`. Gemini returns both the code AND a complete design system (colors, typography, spacing, buttons, inputs, cards). Save it as `design-system.md` — all subsequent pages will automatically match.
+On the first page, set `generateDesignSystem: true`. The tool returns both the code AND a complete design system (colors, typography, spacing, buttons, inputs, cards). Save it as `design-system.md` at your project root — all subsequent pages will automatically match.
+
+## Billing
+
+Each successful generation consumes 1 credit. Your monthly plan credits are used first, then any bonus credits from one-time top-ups. When you run out, the tool returns a clear upgrade link.
+
+Manage your subscription and credit packs at [djioni.dev/products/ui-design-mcp](https://djioni.dev/products/ui-design-mcp).
 
 ## Environment Variables
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `DJIONI_API_KEY` | Yes | Your DjioniDev API key (`djg_live_...`) |
-| `GEMINI_MODEL` | No | Override model (default: `gemini-2.5-flash`) |
+| `DJIONI_API_KEY` | Yes | Your DjioniDev API key (`djd_live_...`) |
+| `LLM_MODEL` | No | Override the underlying model |
+| `DJIONI_LICENSE_API_URL` | No | Override the license API URL (default: production) |
 
 ## License
 
